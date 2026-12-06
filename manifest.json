@@ -1,0 +1,17 @@
+{
+  "name": "Fish Export Desk",
+  "short_name": "Export Desk",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F2F6F8",
+  "theme_color": "#0A6C86",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

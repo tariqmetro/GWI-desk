@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}</style><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Export Desk"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#0A6C86"></head><body>
+<title>Fish Export Desk</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one narrow column, sticky header with three tabs, forms in wrapping grids, results block under the inputs, sticky price bar at the bottom of the costing tab. */
+:root{
+  --bg:#F2F6F8; --surface:#FFFFFF; --surface2:#E7EEF2; --fg:#0F2433; --muted:#566C7C; --line:#D2DDE4;
+  --accent:#0A6C86; --accent-fg:#FFFFFF; --good:#1E7B4F; --warn:#A8650B; --bad:#B3362E;
+  --c1:#0A3D52; --c2:#2A7F9B; --c3:#6FB1C6; --c4:#A9CBD6; --c5:#8796A1;
+  --paper:#FFFFFF; --ink:#111827; --paper-line:#CBD5DB;
+  --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0B1A24; --surface:#112431; --surface2:#19303F; --fg:#E3EDF3; --muted:#8FA6B5; --line:#25404F;
+    --accent:#4DB8D6; --accent-fg:#07202B; --good:#4CC38A; --warn:#E0A44A; --bad:#F0877E;
+    --c1:#4DB8D6; --c2:#3A93AE; --c3:#2B7088; --c4:#22566A; --c5:#5F7787;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0B1A24; --surface:#112431; --surface2:#19303F; --fg:#E3EDF3; --muted:#8FA6B5; --line:#25404F;
+  --accent:#4DB8D6; --accent-fg:#07202B; --good:#4CC38A; --warn:#E0A44A; --bad:#F0877E;
+  --c1:#4DB8D6; --c2:#3A93AE; --c3:#2B7088; --c4:#22566A; --c5:#5F7787;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--fg); font:15px/1.45 var(--sans);
+  padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0 48px;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:20;background:var(--bg)}
+.wrap{max-width:900px;margin:0 auto}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:var(--bg);padding-top:14px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand h1{font-size:17px;font-weight:600;margin:0;letter-spacing:.01em}
+.mode{font-size:12px;color:var(--muted)}
+.tabs{display:flex;gap:4px;margin-top:10px}
+.tabs button{flex:1;appearance:none;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);font:500 14px var(--sans);padding:10px 4px;cursor:pointer;min-height:44px}
+.tabs button.on{color:var(--fg);border-bottom-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{padding-top:18px;display:flex;flex-direction:column;gap:22px}
+h2{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+h2 small{text-transform:none;letter-spacing:0;font-weight:400;margin-left:6px}
+h3{font-size:16px;margin:0}
+.sec{min-width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.f.wide{grid-column:1/-1}
+.fl{font-size:12px;color:var(--muted)}
+.inp{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:0 10px;min-height:42px;min-width:0}
+.inp:focus-within{border-color:var(--accent)}
+.inp input,.inp select,textarea{flex:1;min-width:0;width:100%;background:none;border:0;color:var(--fg);font:15px var(--sans);padding:9px 0}
+.inp input.num{font-family:var(--mono);text-align:right}
+.inp em{font-style:normal;font-size:12px;color:var(--muted);white-space:nowrap}
+select{color-scheme:inherit}
+textarea{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:9px 10px;min-height:76px;resize:vertical;font-family:var(--sans)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{appearance:none;border:1px solid var(--accent);background:var(--accent);color:var(--accent-fg);font:500 14px var(--sans);border-radius:6px;padding:0 16px;min-height:42px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.danger{border-color:var(--bad);color:var(--bad);background:transparent}
+.btn.small{min-height:34px;padding:0 12px;font-size:13px}
+.hint{font-size:13px;color:var(--muted);margin:0}
+.banner{background:var(--surface2);border-radius:6px;padding:10px 12px;font-size:13px}
+.out{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:16px}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px}
+.key .lbl{font-size:12px;color:var(--muted)}
+.key .val{font:500 26px var(--mono);letter-spacing:-.01em}
+.key .val.sm{font-size:19px}
+.key .val.pos{color:var(--good)} .key .val.neg{color:var(--bad)}
+.bar{display:flex;gap:2px;height:20px;border-radius:5px;overflow:hidden;background:var(--surface2)}
+.bar span{display:block;min-width:2px}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px 14px;margin-top:10px;font-size:13px}
+.legend div{display:flex;align-items:center;gap:8px;min-width:0}
+.legend i{width:10px;height:10px;border-radius:2px;flex:none}
+.legend b{font:400 13px var(--mono);margin-left:auto;white-space:nowrap}
+.tscroll{overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--muted);font-size:12px}
+td{font-family:var(--mono)}
+tr.cur td{background:var(--surface2);font-weight:500}
+.mini{position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--line);margin:0 -4px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:18px;flex-wrap:wrap;justify-content:space-between;font-size:13px;z-index:5}
+.mini b{font:500 15px var(--mono);margin-left:6px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;text-align:left;width:100%;color:inherit;font:inherit;cursor:pointer;appearance:none}
+.card:hover{border-color:var(--accent)}
+.card .l1{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.card .l1 strong{font-family:var(--mono);font-size:14px}
+.card .l2{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.card .l2 span b{color:var(--fg);font-family:var(--mono);font-weight:500}
+.list{display:flex;flex-direction:column;gap:8px}
+.chip{display:inline-block;font-size:12px;font-weight:500;padding:2px 9px;border-radius:99px;border:1px solid currentColor;background:color-mix(in srgb,currentColor 12%,transparent)}
+.s-Preparing{color:var(--muted)} .s-Packed{color:var(--accent)} .s-Shipped{color:var(--warn)} .s-Delivered{color:var(--good)} .s-Paid{color:var(--good)}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.filters button{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:13px var(--sans);border-radius:99px;padding:5px 12px;cursor:pointer;min-height:34px}
+.filters button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+.line{border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--surface);display:flex;flex-direction:column;gap:10px}
+.line .lt{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.line .la{font:500 14px var(--mono)}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.paper{background:var(--paper);color:var(--ink);border:1px solid var(--paper-line);border-radius:4px;padding:20px;font-size:13px}
+.paper .p-head{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.paper .p-title{text-align:right}
+.paper h2.pt{font-size:18px;letter-spacing:.02em;text-transform:none;color:var(--ink);margin:0 0 4px}
+.paper .p-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:16px 0;padding-top:14px;border-top:1px solid var(--paper-line)}
+.paper h4{margin:0 0 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#4b5563}
+.paper dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 12px}
+.paper dt{font-weight:600} .paper dd{margin:0;overflow-wrap:anywhere}
+.paper table{min-width:520px;color:var(--ink)}
+.paper th{color:#374151;border-bottom:1px solid var(--paper-line);background:#eef2f5}
+.paper td,.paper th{border-bottom:1px solid var(--paper-line);white-space:pre-line}
+.paper tfoot td{font-weight:600;background:#eef2f5}
+.paper .ex{margin-top:14px;white-space:pre-line}
+.paper .ex b{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#4b5563;margin-bottom:2px}
+.mono{font-family:var(--mono)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(68px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:99px;font-size:13px;z-index:30;max-width:calc(100% - 32px);text-align:center}
+#toast[hidden]{display:none}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><h1>Fish Export Desk</h1><span class="mode" id="mode">Loading</span></div>
+    <nav class="tabs" id="tabs" aria-label="Sections">
+      <button data-tab="cost" class="on">Costing</button>
+      <button data-tab="ship">Shipments</button>
+      <button data-tab="set">Settings</button>
+    </nav>
+  </header>
+  <main id="main"><p class="hint">Loading the costing sheet...</p></main>
+</div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script>
+(function(){
+'use strict';
+var $=function(s,r){return (r||document).querySelector(s)};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var num=function(v){var n=parseFloat(String(v==null?'':v).replace(/,/g,''));return isFinite(n)?n:0};
+var fmt=function(n,d){d=d==null?2:d;return (isFinite(n)?n:0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})};
+var usd=function(n){return (n<0?'-':'')+'$'+fmt(Math.abs(n))};
+var uid=function(p){return p+Math.random().toString(36).slice(2,9)};
+var clone=function(o){return JSON.parse(JSON.stringify(o))};
+function today(){var d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)}
+
+var STATUSES=['Preparing','Packed','Shipped','Delivered','Paid'];
+var INCOTERMS=['FOB','CFR','CIF','CIP','EXW','DAP'];
+var DEF={company:'',address:'',phone:'',email:'',fx:4500,margin:12,freight:1.2,exportFee:0.15,incoterm:'CIF',origin:'Myanmar',loadPort:'Yangon',payTerms:'',bank:'',prefix:'INV',nextNo:1};
+var S={tab:'cost',settings:Object.assign({},DEF),products:[],shipments:[],view:null,filter:'All',mode:'loading',loaded:false,readOnly:false,setDraft:null,setDirty:false};
+var calc={name:'Rohu (example values)',buy:6500,yield:55,processing:600,packing:450,transport:150,other:100,exportFee:DEF.exportFee,freight:DEF.freight,fx:DEF.fx,margin:DEF.margin,qty:1000,touched:false};
+var db=null,dl=null,LS='fish-export-desk-v1';
+
+/* ---------- storage ---------- */
+function lsLoad(){try{var r=JSON.parse(localStorage.getItem(LS)||'null');if(r){S.settings=Object.assign({},DEF,r.settings);S.products=r.products||[];S.shipments=r.shipments||[]}}catch(e){}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify({settings:S.settings,products:S.products,shipments:S.shipments}))}catch(e){}}
+function upsert(arr,item){var i=arr.findIndex(function(x){return x.id===item.id});if(i>=0)arr[i]=item;else arr.push(item)}
+async function put(coll,id,data){
+  if(S.readOnly){toast('You have view-only access.');return false}
+  try{
+    if(db){
+      var body=Object.assign({},data);delete body.id;
+      await (coll==='settings'?db.doc('settings/main'):db.collection(coll).doc(id)).set(body);
+    }else{
+      if(coll==='settings')S.settings=Object.assign({},DEF,data);
+      else upsert(S[coll],Object.assign({id:id},data));
+      lsSave();
+    }
+    return true;
+  }catch(e){toast('Could not save: '+((e&&(e.message||e.code))||'unknown error'));return false}
+}
+async function del(coll,id){
+  try{
+    if(db)await db.collection(coll).doc(id).delete();
+    else{S[coll]=S[coll].filter(function(x){return x.id!==id});lsSave()}
+    return true;
+  }catch(e){toast('Could not delete: '+((e&&(e.message||e.code))||'unknown error'));return false}
+}
+function subscribe(){
+  var timer=setTimeout(function(){if(!S.loaded){S.mode='slow';setMode()}},10000);
+  var got={settings:false,products:false,shipments:false};
+  function mark(k,snap){got[k]=true;if(!snap.metadata.fromCache||(got.settings&&got.products&&got.shipments)){S.loaded=true;clearTimeout(timer);if(S.mode==='slow'||S.mode==='loading'){S.mode='db';setMode()}}}
+  function err(){clearTimeout(timer);S.loaded=true;S.mode='error';setMode();refresh()}
+  db.doc('settings/main').onSnapshot(function(snap){if(snap.exists)S.settings=Object.assign({},DEF,clone(snap.data()));mark('settings',snap);refresh()},err);
+  db.collection('products').onSnapshot(function(snap){S.products=snap.docs.map(function(d){return Object.assign({id:d.id},clone(d.data()))});mark('products',snap);refresh()},err);
+  db.collection('shipments').onSnapshot(function(snap){S.shipments=snap.docs.map(function(d){return Object.assign({id:d.id},clone(d.data()))});mark('shipments',snap);refresh()},err);
+}
+
+/* ---------- small UI helpers ---------- */
+var toastT;
+function toast(m){var t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){t.hidden=true},3500)}
+function setMode(){
+  var m={loading:'Loading...',db:'Saved to your account',local:'Saved on this device only',slow:'Still connecting, data may be out of date',error:'Cannot reach saved data'}[S.mode]||'';
+  $('#mode').textContent=(S.readOnly?'View only. ':'')+m;
+}
+function twoStep(btn,label,fn){
+  if(btn.dataset.armed){fn();return}
+  btn.dataset.armed='1';var old=btn.textContent;btn.textContent=label;
+  setTimeout(function(){if(btn.isConnected){delete btn.dataset.armed;btn.textContent=old}},4000);
+}
+function fld(id,label,val,o){
+  o=o||{};
+  var suf=o.suffix?'<em>'+esc(o.suffix)+'</em>':'';
+  return '<label class="f'+(o.wide?' wide':'')+'"><span class="fl">'+esc(label)+'</span><span class="inp"><input id="'+id+'" '+(o.text?'':'inputmode="decimal" class="num" ')+(o.list?'list="'+o.list+'" ':'')+(o.type?'type="'+o.type+'" ':'')+'value="'+esc(val)+'" '+(o.attrs||'')+' autocomplete="off">'+suf+'</span></label>';
+}
+function sel(id,label,val,opts,attrs,wide){
+  return '<label class="f'+(wide?' wide':'')+'"><span class="fl">'+esc(label)+'</span><span class="inp"><select id="'+id+'" '+(attrs||'')+'>'+opts.map(function(o){return '<option'+(o===val?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></span></label>';
+}
+function area(id,label,val,attrs){return '<label class="f wide"><span class="fl">'+esc(label)+'</span><textarea id="'+id+'" '+(attrs||'')+'>'+esc(val)+'</textarea></label>'}
+
+/* ---------- costing maths ---------- */
+function compute(c){
+  var y=Math.min(Math.max(num(c.yield),1),100)/100;
+  var raw=num(c.buy)/y;
+  var factory=raw+num(c.processing)+num(c.packing)+num(c.transport)+num(c.other);
+  var fx=num(c.fx)||1;
+  var fobCost=factory/fx+num(c.exportFee);
+  var m=Math.min(Math.max(num(c.margin),0),95)/100;
+  var fob=fobCost/(1-m);
+  return {raw:raw,factory:factory,fx:fx,fobCost:fobCost,fob:fob,cif:fob+num(c.freight),profit:fob-fobCost,
+    parts:[
+      {k:'Raw fish',v:raw/fx,c:'--c1'},{k:'Processing',v:num(c.processing)/fx,c:'--c2'},{k:'Packing',v:num(c.packing)/fx,c:'--c3'},
+      {k:'Transport and other',v:(num(c.transport)+num(c.other))/fx,c:'--c4'},{k:'Export fees',v:num(c.exportFee),c:'--c5'},{k:'Profit',v:fob-fobCost,c:'--good'}]};
+}
+function totals(sh){
+  var ctn=0,net=0,gross=0,rev=0,mmk=0;
+  sh.lines.forEach(function(l){var c=num(l.cartons),n=c*num(l.kgPer);ctn+=c;net+=n;gross+=c*num(l.grossPer);rev+=n*num(l.price);mmk+=n*num(l.cost)});
+  var prod=mmk/(num(sh.fx)||1),cost=prod+num(sh.freightCost)+num(sh.otherCost);
+  return {ctn:ctn,net:net,gross:gross,rev:rev,prod:prod,cost:cost,profit:rev-cost,margin:rev>0?(rev-cost)/rev:0};
+}
+
+/* ---------- tabs ---------- */
+function render(){
+  document.querySelectorAll('#tabs button').forEach(function(b){b.classList.toggle('on',b.dataset.tab===S.tab)});
+  var banner=S.readOnly?'<div class="banner">You have view-only access. Ask the owner for editor access to save changes.</div>':'';
+  if(S.tab==='cost')renderCalc(banner);
+  else if(S.tab==='ship')renderShipments(banner);
+  else renderSettings(banner);
+}
+function refresh(){
+  if(!calc.touched){
+    var s=S.settings,ch=false;
+    [['fx','fx'],['margin','margin'],['freight','freight'],['exportFee','exportFee']].forEach(function(p){if(calc[p[0]]!==s[p[1]]){calc[p[0]]=s[p[1]];ch=true}});
+    if(ch&&S.tab==='cost'){renderCalc();return}
+  }
+  if(S.tab==='cost')updatePresets();
+  else if(S.tab==='ship'&&!S.view)renderShipments();
+  else if(S.tab==='set'&&!S.setDirty)renderSettings();
+  if(S.view&&S.tab==='ship')updateDatalist();
+}
+
+/* ---------- costing tab ---------- */
+function renderCalc(banner){
+  var r=function(k,l,s,o){return fld('c-'+k,l,calc[k],Object.assign({suffix:s,attrs:'data-k="'+k+'"'},o||{}))};
+  $('#main').innerHTML=(banner||'')+
+  '<section class="sec"><h2>Product</h2><div class="grid">'+
+  r('name','Product name','',{text:true,wide:true})+
+  '<label class="f wide"><span class="fl">Saved products</span><span class="inp"><select id="preset"></select></span></label></div>'+
+  '<div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="preset-load">Load</button><button class="btn ghost small" data-act="preset-save">Save these inputs</button><button class="btn danger small" data-act="preset-del">Delete</button></div></section>'+
+  '<section class="sec"><h2>Buying</h2><div class="grid">'+r('buy','Buying price, whole fish','MMK/kg')+r('yield','Yield to finished product','%')+'</div></section>'+
+  '<section class="sec"><h2>Processing and packing <small>per finished kg</small></h2><div class="grid">'+
+  r('processing','Processing and labour','MMK/kg')+r('packing','Cartons, ice, freezing','MMK/kg')+r('transport','Local transport','MMK/kg')+r('other','Other local costs','MMK/kg')+'</div></section>'+
+  '<section class="sec"><h2>Export costs</h2><div class="grid">'+r('exportFee','Documents, inspection, port','USD/kg')+r('freight','Freight to buyer (for CIF)','USD/kg')+'</div></section>'+
+  '<section class="sec"><h2>Pricing</h2><div class="grid">'+r('fx','Exchange rate','MMK per USD')+r('margin','Profit margin on price','%')+r('qty','Quantity, finished','kg')+'</div>'+
+  '<p class="hint" style="margin-top:8px">Rates start from your Settings. Starting numbers are examples. Replace them with yours.</p></section>'+
+  '<section class="out" id="calc-out"></section>'+
+  '<div class="mini" id="mini"></div>';
+  updatePresets();calcUpdate();
+}
+function updatePresets(){
+  var s=$('#preset');if(!s)return;var cur=s.value;
+  s.innerHTML=S.products.length?S.products.slice().sort(function(a,b){return a.name.localeCompare(b.name)}).map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>'}).join(''):'<option value="">No saved products yet</option>';
+  if(cur)s.value=cur;
+}
+function calcUpdate(){
+  var c=compute(calc),q=num(calc.qty),out=$('#calc-out');if(!out)return;
+  var tot=c.fob*1;
+  var bar=c.parts.map(function(p){var w=tot>0?Math.max(p.v,0)/tot*100:0;return '<span style="width:'+w.toFixed(2)+'%;background:var('+p.c+')"></span>'}).join('');
+  var legend=c.parts.map(function(p){return '<div><i style="background:var('+p.c+')"></i>'+esc(p.k)+'<b>'+usd(p.v)+' ('+fmt(tot>0?p.v/tot*100:0,0)+'%)</b></div>'}).join('');
+  var rows=[0.9,0.95,1,1.05,1.1].map(function(f){
+    var rate=calc.fx*f,cost=c.factory/(num(rate)||1)+num(calc.exportFee),m=c.fob>0?(c.fob-cost)/c.fob*100:0;
+    return '<tr'+(f===1?' class="cur"':'')+'><td>'+fmt(num(rate),0)+(f===1?' (now)':'')+'</td><td>'+usd(cost)+'</td><td>'+fmt(m,1)+'%</td></tr>';
+  }).join('');
+  out.innerHTML=
+  '<div class="keys"><div class="key"><div class="lbl">Selling price FOB</div><div class="val">'+usd(c.fob)+'</div><div class="lbl">per kg</div></div>'+
+  '<div class="key"><div class="lbl">Selling price CIF</div><div class="val">'+usd(c.cif)+'</div><div class="lbl">per kg, with freight</div></div></div>'+
+  '<div class="keys"><div class="key"><div class="lbl">Raw fish per finished kg</div><div class="val sm">'+fmt(c.raw,0)+' MMK</div></div>'+
+  '<div class="key"><div class="lbl">Factory cost per kg</div><div class="val sm">'+fmt(c.factory,0)+' MMK</div></div>'+
+  '<div class="key"><div class="lbl">Cost per kg at FOB</div><div class="val sm">'+usd(c.fobCost)+'</div></div>'+
+  '<div class="key"><div class="lbl">Profit per kg</div><div class="val sm '+(c.profit>=0?'pos':'neg')+'">'+usd(c.profit)+'</div></div></div>'+
+  (q>0?'<div class="keys"><div class="key"><div class="lbl">Revenue, '+fmt(q,0)+' kg FOB</div><div class="val sm">'+usd(c.fob*q)+'</div></div><div class="key"><div class="lbl">Cost</div><div class="val sm">'+usd(c.fobCost*q)+'</div></div><div class="key"><div class="lbl">Profit</div><div class="val sm '+(c.profit>=0?'pos':'neg')+'">'+usd(c.profit*q)+'</div></div></div>':'')+
+  '<div><h2>Where the FOB price goes <small>USD per kg</small></h2><div class="bar" role="img" aria-label="Cost breakdown of the FOB price">'+bar+'</div><div class="legend">'+legend+'</div></div>'+
+  '<div><h2>If the exchange rate moves <small>selling price stays '+usd(c.fob)+'</small></h2><div class="tscroll"><table><thead><tr><th>MMK per USD</th><th>Cost per kg</th><th>Margin</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="hint" style="margin-top:6px">You pay in kyat and sell in dollars. A weaker kyat raises your margin, a stronger kyat cuts it.</p></div>';
+  $('#mini').innerHTML='<span>FOB<b>'+usd(c.fob)+'</b></span><span>CIF<b>'+usd(c.cif)+'</b></span><span>Profit/kg<b>'+usd(c.profit)+'</b></span>';
+}
+
+/* ---------- shipments tab ---------- */
+function newLine(){return {product:'',hs:'',spec:'',cartons:0,kgPer:10,grossPer:11,price:0,cost:0}}
+function newShipment(){
+  var st=S.settings;
+  return {id:uid('s-'),no:st.prefix+'-'+String(st.nextNo).padStart(3,'0'),date:today(),buyer:'',buyerAddr:'',country:'',incoterm:st.incoterm,loadPort:st.loadPort,dischargePort:'',transport:'',container:'',payTerms:st.payTerms,marks:'',status:'Preparing',fx:st.fx,freightCost:0,otherCost:0,notes:'',lines:[newLine()],updated:Date.now()};
+}
+function renderShipments(banner){
+  if(S.view)return renderEditor(banner);
+  var main=$('#main');
+  if(!S.loaded){main.innerHTML=(banner||'')+'<p class="hint">Loading your shipments...</p>';return}
+  var all=S.shipments.slice().sort(function(a,b){return (b.date||'').localeCompare(a.date||'')||(b.updated||0)-(a.updated||0)});
+  var shown=S.filter==='All'?all:all.filter(function(s){return s.status===S.filter});
+  var agg=shown.reduce(function(a,s){var t=totals(s);a.net+=t.net;a.rev+=t.rev;a.profit+=t.profit;return a},{net:0,rev:0,profit:0});
+  var chips=['All'].concat(STATUSES).map(function(f){return '<button data-act="filter" data-f="'+f+'" class="'+(S.filter===f?'on':'')+'">'+f+'</button>'}).join('');
+  var cards=shown.map(function(s){
+    var t=totals(s);
+    return '<button class="card" data-act="open" data-id="'+esc(s.id)+'"><div class="l1"><strong>'+esc(s.no)+'</strong><span class="chip s-'+esc(s.status)+'">'+esc(s.status)+'</span></div>'+
+    '<div>'+esc(s.buyer||'No buyer yet')+(s.country?' <span class="hint">'+esc(s.country)+'</span>':'')+'</div>'+
+    '<div class="l2"><span>'+esc(s.date||'')+'</span><span>Net <b>'+fmt(t.net,0)+' kg</b></span><span>Invoice <b>'+usd(t.rev)+'</b></span><span>Profit <b style="color:var('+(t.profit>=0?'--good':'--bad')+')">'+usd(t.profit)+'</b></span></div></button>';
+  }).join('');
+  main.innerHTML=(banner||'')+
+  '<div class="head"><h3>Shipments</h3><button class="btn" data-act="new">New shipment</button></div>'+
+  (all.length?'<div class="filters">'+chips+'</div>'+
+  '<div class="strip"><div class="key"><div class="lbl">Shipments</div><div class="val sm">'+shown.length+'</div></div><div class="key"><div class="lbl">Net weight</div><div class="val sm">'+fmt(agg.net,0)+' kg</div></div><div class="key"><div class="lbl">Invoiced</div><div class="val sm">'+usd(agg.rev)+'</div></div><div class="key"><div class="lbl">Profit</div><div class="val sm '+(agg.profit>=0?'pos':'neg')+'">'+usd(agg.profit)+'</div></div></div>'+
+  '<div class="list">'+(cards||'<p class="hint">No shipments with this status.</p>')+'</div>'
+  :'<div class="banner">No shipments yet. Start one to record the buyer, the cartons, the invoice and the real profit. Your invoice and packing list come from the same entry.</div>');
+}
+
+function renderEditor(banner){
+  var v=S.view,d=v.draft;
+  if(v.doc)return renderDoc(banner);
+  var st=function(k,l,o){return fld('s-'+k,l,d[k],Object.assign({text:true,attrs:'data-s="'+k+'"'},o||{}))};
+  var lines=d.lines.map(function(l,i){return lineHTML(l,i)}).join('');
+  $('#main').innerHTML=(banner||'')+
+  '<datalist id="plist"></datalist>'+
+  '<div class="head"><button class="btn ghost small" data-act="back">Back</button><span class="hint" id="dirty"></span></div>'+
+  '<section class="sec"><h2>Shipment</h2><div class="grid">'+st('no','Invoice number')+st('date','Date',{type:'date'})+
+  sel('s-status','Status',d.status,STATUSES,'data-s="status"')+sel('s-incoterm','Incoterm',d.incoterm,INCOTERMS,'data-s="incoterm"')+'</div></section>'+
+  '<section class="sec"><h2>Buyer</h2><div class="grid">'+st('buyer','Company name',{wide:true})+area('s-buyerAddr','Address',d.buyerAddr,'data-s="buyerAddr"')+st('country','Country')+'</div></section>'+
+  '<section class="sec"><h2>Transport</h2><div class="grid">'+st('loadPort','Port of loading')+st('dischargePort','Port of discharge')+st('transport','Vessel or flight')+st('container','Container and seal no.')+st('payTerms','Payment terms',{wide:true})+area('s-marks','Shipping marks',d.marks,'data-s="marks"')+'</div></section>'+
+  '<section class="sec"><h2>Items</h2><div class="list" id="lines">'+lines+'</div><div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="add-line">Add item</button></div></section>'+
+  '<section class="sec"><h2>Actual costs</h2><div class="grid">'+fld('s-fx','Exchange rate used','' +d.fx,{suffix:'MMK/USD',attrs:'data-s="fx"'})+fld('s-freightCost','Freight you pay',d.freightCost,{suffix:'USD',attrs:'data-s="freightCost"'})+fld('s-otherCost','Other costs',d.otherCost,{suffix:'USD',attrs:'data-s="otherCost"'})+'</div>'+
+  '<p class="hint" style="margin-top:8px">Product cost comes from each item’s cost per kg. Enter freight only if you pay it (CIF, CFR).</p></section>'+
+  '<section class="out" id="sh-tot"></section>'+
+  '<div class="row"><button class="btn" data-act="save">Save shipment</button><button class="btn ghost" data-act="invoice">Invoice</button><button class="btn ghost" data-act="packing">Packing list</button>'+(v.isNew?'':'<button class="btn danger" data-act="del-ship">Delete</button>')+'</div>';
+  updateDatalist();updateTotals();updateDirty();
+}
+function lineHTML(l,i){
+  var a=function(k,l2,o){return fld('l'+i+k,l2,l[k],Object.assign({attrs:'data-i="'+i+'" data-lk="'+k+'"'},o||{}))};
+  return '<div class="line"><div class="lt"><strong>Item '+(i+1)+'</strong><span class="la" id="la'+i+'"></span><button class="btn danger small" data-act="del-line" data-i="'+i+'">Remove</button></div><div class="grid">'+
+  a('product','Product',{text:true,list:'plist',wide:true})+a('spec','Size, grade, form',{text:true,wide:true})+a('hs','HS code',{text:true})+
+  a('cartons','Cartons')+a('kgPer','Net per carton',{suffix:'kg'})+a('grossPer','Gross per carton',{suffix:'kg'})+
+  a('price','Price',{suffix:'USD/kg'})+a('cost','Your cost',{suffix:'MMK/kg'})+'</div></div>';
+}
+function updateDatalist(){var dlst=$('#plist');if(dlst)dlst.innerHTML=S.products.map(function(p){return '<option value="'+esc(p.name)+'"></option>'}).join('')}
+function updateDirty(){var e=$('#dirty');if(e)e.textContent=S.view&&S.view.dirty?'Unsaved changes':''}
+function updateTotals(){
+  var d=S.view.draft,t=totals(d),el=$('#sh-tot');if(!el)return;
+  d.lines.forEach(function(l,i){var e=$('#la'+i);if(e)e.textContent=usd(num(l.cartons)*num(l.kgPer)*num(l.price))});
+  el.innerHTML='<div class="keys"><div class="key"><div class="lbl">Cartons</div><div class="val sm">'+fmt(t.ctn,0)+'</div></div><div class="key"><div class="lbl">Net weight</div><div class="val sm">'+fmt(t.net,2)+' kg</div></div><div class="key"><div class="lbl">Gross weight</div><div class="val sm">'+fmt(t.gross,2)+' kg</div></div></div>'+
+  '<div class="keys"><div class="key"><div class="lbl">Invoice total</div><div class="val">'+usd(t.rev)+'</div></div><div class="key"><div class="lbl">Total cost</div><div class="val sm">'+usd(t.cost)+'</div><div class="lbl">product '+usd(t.prod)+'</div></div><div class="key"><div class="lbl">Profit</div><div class="val sm '+(t.profit>=0?'pos':'neg')+'">'+usd(t.profit)+'</div><div class="lbl">'+fmt(t.margin*100,1)+'% of invoice</div></div></div>';
+}
+async function saveShipment(){
+  var v=S.view,d=v.draft;d.updated=Date.now();
+  if(!(await put('shipments',d.id,d)))return false;
+  if(v.isNew){
+    var m=/(\d+)$/.exec(d.no||''),n=m?parseInt(m[1],10)+1:S.settings.nextNo+1;
+    if(n>S.settings.nextNo)await put('settings','main',Object.assign({},S.settings,{nextNo:n}));
+    v.isNew=false;
+  }
+  v.dirty=false;updateDirty();toast('Shipment saved');return true;
+}
+
+/* ---------- documents ---------- */
+function docModel(kind,sh){
+  var st=S.settings,t=totals(sh);
+  var seller=[st.company||'Your company name'].concat((st.address||'').split('\n'),[[st.phone,st.email].filter(Boolean).join(' | ')]).map(function(x){return x.trim()}).filter(Boolean);
+  var buyer=[sh.buyer||'Buyer name'].concat((sh.buyerAddr||'').split('\n'),[sh.country]).map(function(x){return (x||'').trim()}).filter(Boolean);
+  var inc=sh.incoterm+(sh.incoterm&&(sh.incoterm==='FOB'||sh.incoterm==='EXW')?(sh.loadPort?' '+sh.loadPort:''):(sh.dischargePort?' '+sh.dischargePort:''));
+  var meta=[['Incoterm',inc],['Loading',sh.loadPort],['Discharge',sh.dischargePort],['Vessel / flight',sh.transport],['Container / seal',sh.container],['Origin',st.origin]];
+  if(kind==='invoice')meta.push(['Payment',sh.payTerms]);
+  meta=meta.filter(function(r){return r[1]&&String(r[1]).trim()});
+  var desc=function(l){return (l.product||'Item')+(l.spec?'\n'+l.spec:'')};
+  var base={seller:seller,buyer:buyer,meta:meta,no:sh.no,date:sh.date,extra:[]};
+  if(kind==='invoice'){
+    base.title='COMMERCIAL INVOICE';base.buyerLabel='BILL TO';
+    base.head=['Description','HS code','Cartons','Net kg','USD / kg','Amount USD'];
+    base.rows=sh.lines.map(function(l){var n=num(l.cartons)*num(l.kgPer);return [desc(l),l.hs||'',fmt(num(l.cartons),0),fmt(n,2),fmt(num(l.price),2),fmt(n*num(l.price),2)]});
+    base.foot=['Total','',fmt(t.ctn,0),fmt(t.net,2),'',fmt(t.rev,2)];
+    base.numCols=[2,3,4,5];
+    if(S.settings.bank&&S.settings.bank.trim())base.extra.push({label:'Bank details',text:S.settings.bank.trim()});
+  }else{
+    base.title='PACKING LIST';base.buyerLabel='CONSIGNEE';
+    base.head=['Description','Cartons','Net kg / carton','Net kg','Gross kg'];
+    base.rows=sh.lines.map(function(l){var c=num(l.cartons);return [desc(l),fmt(c,0),fmt(num(l.kgPer),2),fmt(c*num(l.kgPer),2),fmt(c*num(l.grossPer),2)]});
+    base.foot=['Total',fmt(t.ctn,0),'',fmt(t.net,2),fmt(t.gross,2)];
+    base.numCols=[1,2,3,4];
+    if(sh.marks&&sh.marks.trim())base.extra.push({label:'Shipping marks',text:sh.marks.trim()});
+    base.extra.push({label:'Reference',text:'Commercial invoice '+sh.no});
+  }
+  if(sh.notes&&sh.notes.trim())base.extra.push({label:'Notes',text:sh.notes.trim()});
+  return base;
+}
+function docHTML(m){
+  return '<div class="paper"><div class="p-head"><div>'+m.seller.map(function(l,i){return i?'<div>'+esc(l)+'</div>':'<strong style="font-size:15px">'+esc(l)+'</strong>'}).join('')+'</div>'+
+  '<div class="p-title"><h2 class="pt">'+esc(m.title)+'</h2><div class="mono">'+esc(m.no)+'</div><div class="mono">'+esc(m.date)+'</div></div></div>'+
+  '<div class="p-cols"><div><h4>'+m.buyerLabel+'</h4>'+m.buyer.map(function(l){return '<div>'+esc(l)+'</div>'}).join('')+'</div><div><h4>Shipment</h4><dl>'+m.meta.map(function(r){return '<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>'}).join('')+'</dl></div></div>'+
+  '<div class="tscroll"><table><thead><tr>'+m.head.map(function(h,i){return '<th style="text-align:'+(m.numCols.indexOf(i)>=0?'right':'left')+'">'+esc(h)+'</th>'}).join('')+'</tr></thead><tbody>'+
+  m.rows.map(function(r){return '<tr>'+r.map(function(c,i){return '<td style="text-align:'+(m.numCols.indexOf(i)>=0?'right':'left')+';font-family:'+(i===0?'var(--sans)':'var(--mono)')+'">'+esc(c)+'</td>'}).join('')+'</tr>'}).join('')+'</tbody><tfoot><tr>'+
+  m.foot.map(function(c,i){return '<td style="text-align:'+(m.numCols.indexOf(i)>=0?'right':'left')+'">'+esc(c)+'</td>'}).join('')+'</tr></tfoot></table></div>'+
+  m.extra.map(function(e){return '<div class="ex"><b>'+esc(e.label)+'</b>'+esc(e.text)+'</div>'}).join('')+'</div>';
+}
+function renderDoc(banner){
+  var v=S.view,m=docModel(v.doc,v.draft);
+  $('#main').innerHTML=(banner||'')+'<div class="head"><button class="btn ghost small" data-act="doc-back">Back to shipment</button><button class="btn" data-act="pdf">Download PDF</button></div>'+
+  docHTML(m)+'<p class="hint">The PDF is built from this preview. It prints English letters and numbers only, so write names and addresses in English.</p>';
+}
+function buildPdf(kind,sh){
+  var J=window.jspdf&&window.jspdf.jsPDF;
+  if(!J)throw new Error('The PDF tool did not load. Reload the page and try again.');
+  var m=docModel(kind,sh),d=new J({unit:'mm',format:'a4'}),L=14,R=196,y=16;
+  d.setTextColor(17);d.setFont('helvetica','bold');d.setFontSize(15);d.text(m.seller[0],L,y);
+  d.setFont('helvetica','normal');d.setFontSize(9);
+  var sy=y+5;m.seller.slice(1).forEach(function(l){d.splitTextToSize(l,95).forEach(function(s){d.text(s,L,sy);sy+=4.2})});
+  d.setFont('helvetica','bold');d.setFontSize(15);d.text(m.title,R,y,{align:'right'});
+  d.setFont('helvetica','normal');d.setFontSize(9);d.text(String(m.no),R,y+5.5,{align:'right'});d.text(String(m.date),R,y+10,{align:'right'});
+  y=Math.max(sy,y+13)+3;d.setDrawColor(200);d.line(L,y,R,y);y+=6;
+  d.setFont('helvetica','bold');d.setFontSize(8);d.text(m.buyerLabel,L,y);d.text('SHIPMENT',112,y);
+  d.setFontSize(9);
+  var by=y+5;m.buyer.forEach(function(l,i){d.setFont('helvetica',i?'normal':'bold');d.splitTextToSize(l,86).forEach(function(s){d.text(s,L,by);by+=4.2})});
+  var my=y+5;m.meta.forEach(function(r){d.setFont('helvetica','bold');d.text(r[0],112,my);d.setFont('helvetica','normal');var ls=d.splitTextToSize(String(r[1]),52);d.text(ls,144,my);my+=4.2*ls.length});
+  y=Math.max(by,my)+4;
+  var cols={};m.numCols.forEach(function(i){cols[i]={halign:'right'}});
+  d.autoTable({startY:y,head:[m.head],body:m.rows,foot:[m.foot],theme:'grid',margin:{left:L,right:14},
+    styles:{fontSize:9,cellPadding:2,lineColor:[200,208,214],lineWidth:0.1,textColor:[17,17,17]},
+    headStyles:{fillColor:[15,36,51],textColor:255},footStyles:{fillColor:[238,242,245],textColor:[17,17,17],fontStyle:'bold'},columnStyles:cols});
+  y=d.lastAutoTable.finalY+8;
+  m.extra.forEach(function(e){
+    var ls=d.splitTextToSize(e.text,182);
+    if(y+6+ls.length*4.2>280){d.addPage();y=16}
+    d.setFont('helvetica','bold');d.setFontSize(8);d.text(e.label.toUpperCase(),L,y);y+=4.5;
+    d.setFont('helvetica','normal');d.setFontSize(9);d.text(ls,L,y);y+=ls.length*4.2+4;
+  });
+  if(y>262){d.addPage();y=16}
+  d.setDrawColor(120);d.line(140,y+16,R,y+16);d.setFontSize(8);d.text('Authorised signature',R,y+20,{align:'right'});
+  return d;
+}
+async function downloadPdf(){
+  var v=S.view,name=String(v.draft.no||'document').replace(/[^A-Za-z0-9._-]+/g,'-')+(v.doc==='invoice'?'-invoice':'-packing-list')+'.pdf';
+  try{
+    var pdf=buildPdf(v.doc,v.draft);
+    if(!dl){pdf.save(name);toast('PDF ready');return}
+    var res=await dl.save({filename:name,data:pdf.output('blob')});
+    if(res&&res.status)toast('PDF ready');
+  }catch(e){
+    if(e&&e.code==='declined')return;
+    toast((e&&e.message)||'Could not make the PDF');
+  }
+}
+
+/* ---------- settings tab ---------- */
+function renderSettings(banner){
+  S.setDraft=Object.assign({},S.settings);S.setDirty=false;var d=S.setDraft;
+  var f=function(k,l,o){return fld('st-'+k,l,d[k],Object.assign({attrs:'data-st="'+k+'"'},o||{}))};
+  $('#main').innerHTML=(banner||'')+
+  '<section class="sec"><h2>Your company <small>printed on documents</small></h2><div class="grid">'+f('company','Company name',{text:true,wide:true})+area('st-address','Address',d.address,'data-st="address"')+f('phone','Phone',{text:true})+f('email','Email',{text:true})+'</div></section>'+
+  '<section class="sec"><h2>Costing defaults</h2><div class="grid">'+f('fx','Exchange rate',{suffix:'MMK/USD'})+f('margin','Profit margin',{suffix:'%'})+f('freight','Freight',{suffix:'USD/kg'})+f('exportFee','Export fees',{suffix:'USD/kg'})+'</div></section>'+
+  '<section class="sec"><h2>Shipment defaults</h2><div class="grid">'+sel('st-incoterm','Incoterm',d.incoterm,INCOTERMS,'data-st="incoterm"')+f('origin','Country of origin',{text:true})+f('loadPort','Port of loading',{text:true})+f('payTerms','Payment terms',{text:true,wide:true})+f('prefix','Invoice prefix',{text:true})+f('nextNo','Next invoice number')+'</div></section>'+
+  '<section class="sec"><h2>Bank details <small>shown on invoices</small></h2><div class="grid">'+area('st-bank','Bank name, account name, account number, SWIFT',d.bank,'data-st="bank"')+'</div><p class="hint" style="margin-top:6px">Only people with editor access to this page can read what you save here.</p></section>'+
+  '<div class="row"><button class="btn" data-act="set-save">Save settings</button><button class="btn ghost" data-act="backup">Download backup</button></div>';
+}
+async function backup(){
+  if(!dl){var bl=new Blob([JSON.stringify({saved:new Date().toISOString(),settings:S.settings,products:S.products,shipments:S.shipments},null,2)],{type:'application/json'});var an=document.createElement('a');an.href=URL.createObjectURL(bl);an.download='fish-export-desk-backup.json';document.body.appendChild(an);an.click();an.remove();return}
+  try{await dl.save({filename:'fish-export-desk-backup.json',data:JSON.stringify({saved:new Date().toISOString(),settings:S.settings,products:S.products,shipments:S.shipments},null,2)})}
+  catch(e){if(!e||e.code!=='declined')toast((e&&e.message)||'Could not save the backup')}
+}
+
+/* ---------- events ---------- */
+document.addEventListener('DOMContentLoaded',function(){});
+$('#tabs').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-tab]');if(!b)return;
+  S.tab=b.dataset.tab;render();window.scrollTo(0,0);
+});
+var main=$('#main');
+main.addEventListener('input',function(e){
+  var t=e.target;
+  if(t.dataset.k!==undefined){
+    calc[t.dataset.k]=t.value;
+    if(['fx','margin','freight','exportFee'].indexOf(t.dataset.k)>=0)calc.touched=true;
+    calcUpdate();return;
+  }
+  if(t.dataset.st!==undefined){S.setDraft[t.dataset.st]=['fx','margin','freight','exportFee','nextNo'].indexOf(t.dataset.st)>=0?num(t.value):t.value;S.setDirty=true;return}
+  if(S.view&&S.view.draft){
+    var d=S.view.draft;
+    if(t.dataset.s!==undefined){d[t.dataset.s]=t.value;S.view.dirty=true;updateDirty();if(['fx','freightCost','otherCost'].indexOf(t.dataset.s)>=0)updateTotals();return}
+    if(t.dataset.lk!==undefined){d.lines[+t.dataset.i][t.dataset.lk]=t.value;S.view.dirty=true;updateDirty();updateTotals()}
+  }
+});
+main.addEventListener('change',function(e){
+  var t=e.target;
+  if(t.dataset.s==='status'||t.dataset.s==='incoterm'){if(S.view){S.view.draft[t.dataset.s]=t.value;S.view.dirty=true;updateDirty()}return}
+  if(t.dataset.lk==='product'&&S.view){
+    var i=+t.dataset.i,l=S.view.draft.lines[i],p=S.products.find(function(x){return x.name.toLowerCase()===t.value.trim().toLowerCase()});
+    if(p){
+      var st=S.settings,r=compute(Object.assign({},p,{fx:S.view.draft.fx||st.fx,margin:st.margin,exportFee:st.exportFee,freight:st.freight}));
+      if(!num(l.cost)){l.cost=Math.round(r.factory)}
+      if(!num(l.price)){l.price=Math.round((['CIF','CFR','CIP'].indexOf(S.view.draft.incoterm)>=0?r.cif:r.fob)*100)/100}
+      ['cost','price'].forEach(function(k){var el=$('[data-i="'+i+'"][data-lk="'+k+'"]');if(el)el.value=l[k]});
+      S.view.dirty=true;updateDirty();updateTotals();
+    }
+  }
+});
+main.addEventListener('click',async function(e){
+  var b=e.target.closest('[data-act]');if(!b)return;
+  var a=b.dataset.act,v=S.view;
+  switch(a){
+    case 'preset-load':{
+      var p=S.products.find(function(x){return x.id===$('#preset').value});if(!p){toast('Pick a saved product first.');return}
+      ['name','buy','yield','processing','packing','transport','other'].forEach(function(k){calc[k]=p[k]});renderCalc();break}
+    case 'preset-save':{
+      var nm=String(calc.name||'').trim();if(!nm){toast('Give the product a name first.');return}
+      var ex=S.products.find(function(x){return x.name.toLowerCase()===nm.toLowerCase()});
+      var ok=await put('products',ex?ex.id:uid('p-'),{name:nm,buy:num(calc.buy),yield:num(calc.yield),processing:num(calc.processing),packing:num(calc.packing),transport:num(calc.transport),other:num(calc.other)});
+      if(ok){toast(ex?'Product updated':'Product saved');if(!db){updatePresets()}}break}
+    case 'preset-del':{
+      var id=$('#preset').value;if(!id){toast('Pick a saved product first.');return}
+      twoStep(b,'Tap again to delete',async function(){if(await del('products',id)){toast('Product deleted');if(!db)updatePresets()}});break}
+    case 'filter':S.filter=b.dataset.f;renderShipments();break;
+    case 'new':S.view={draft:newShipment(),isNew:true,dirty:false,doc:null};render();window.scrollTo(0,0);break;
+    case 'open':{var s=S.shipments.find(function(x){return x.id===b.dataset.id});if(!s)return;
+      var dr=clone(s);if(!dr.lines||!dr.lines.length)dr.lines=[newLine()];
+      S.view={draft:dr,isNew:false,dirty:false,doc:null};render();window.scrollTo(0,0);break}
+    case 'back':if(v.dirty)twoStep(b,'Discard changes?',function(){S.view=null;render()});else{S.view=null;render()}break;
+    case 'add-line':v.draft.lines.push(newLine());v.dirty=true;$('#lines').insertAdjacentHTML('beforeend',lineHTML(newLine(),v.draft.lines.length-1));updateTotals();updateDirty();break;
+    case 'del-line':{
+      v.draft.lines.splice(+b.dataset.i,1);if(!v.draft.lines.length)v.draft.lines.push(newLine());
+      v.dirty=true;$('#lines').innerHTML=v.draft.lines.map(function(l,i){return lineHTML(l,i)}).join('');updateTotals();updateDirty();break}
+    case 'save':await saveShipment();break;
+    case 'invoice':case 'packing':v.doc=a;render();window.scrollTo(0,0);break;
+    case 'doc-back':v.doc=null;render();break;
+    case 'pdf':downloadPdf();break;
+    case 'del-ship':twoStep(b,'Tap again to delete',async function(){if(await del('shipments',v.draft.id)){S.view=null;toast('Shipment deleted');render()}});break;
+    case 'set-save':{
+      var d=S.setDraft;d.fx=num(d.fx)||DEF.fx;d.nextNo=Math.max(1,Math.round(num(d.nextNo))||1);
+      if(await put('settings','main',d)){S.setDirty=false;toast('Settings saved')}break}
+    case 'backup':backup();break;
+  }
+});
+
+/* ---------- start ---------- */
+async function init(){
+  render();setMode();
+  var c=window.claude;
+  if(c&&c.use){
+    try{var u=await c.use('user');if(u&&(await u.canEdit())===false)S.readOnly=true}catch(e){}
+    try{dl=await c.use('downloads')}catch(e){}
+    try{db=await c.use('db')}catch(e){}
+  }
+  if(db){S.mode='loading';setMode();subscribe()}
+  else{S.mode='local';lsLoad();S.loaded=true;setMode()}
+  if(!calc.touched){calc.fx=S.settings.fx;calc.margin=S.settings.margin;calc.freight=S.settings.freight;calc.exportFee=S.settings.exportFee}
+  render();
+}
+init();
+})();
+</script>
+
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
+</body></html>
